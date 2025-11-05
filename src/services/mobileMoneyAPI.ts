@@ -41,33 +41,32 @@ export interface BalanceResponse {
   lastUpdated: Date;
 }
 
-// Mock mobile money providers configuration
 const MOBILE_MONEY_PROVIDERS: MobileMoneyProvider[] = [
   {
     id: 'safaricom_mpesa',
     name: 'Safaricom M-Pesa',
-    apiUrl: process.env.REACT_APP_SAFARICOM_API_URL || 'https://api.safaricom.co.ke',
-    apiKey: process.env.REACT_APP_SAFARICOM_API_KEY || 'mock_key',
+    apiUrl: process.env.REACT_APP_SAFARICOM_API_URL || '',
+    apiKey: process.env.REACT_APP_SAFARICOM_API_KEY || '',
     isActive: true,
-    supportedServices: ['airtime', 'data', 'p2p', 'bill_payment']
+    supportedServices: ['airtime', 'data', 'p2p', 'bill_payment'] as ('airtime' | 'data' | 'p2p' | 'bill_payment')[]
   },
   {
     id: 'airtel_money',
     name: 'Airtel Money',
-    apiUrl: process.env.REACT_APP_AIRTEL_API_URL || 'https://api.airtel.co.ke',
-    apiKey: process.env.REACT_APP_AIRTEL_API_KEY || 'mock_key',
+    apiUrl: process.env.REACT_APP_AIRTEL_API_URL || '',
+    apiKey: process.env.REACT_APP_AIRTEL_API_KEY || '',
     isActive: true,
-    supportedServices: ['airtime', 'data', 'p2p']
+    supportedServices: ['airtime', 'data', 'p2p'] as ('airtime' | 'data' | 'p2p' | 'bill_payment')[]
   },
   {
     id: 'telkom_tkash',
     name: 'Telkom T-Kash',
-    apiUrl: process.env.REACT_APP_TELKOM_API_URL || 'https://api.telkom.co.ke',
-    apiKey: process.env.REACT_APP_TELKOM_API_KEY || 'mock_key',
+    apiUrl: process.env.REACT_APP_TELKOM_API_URL || '',
+    apiKey: process.env.REACT_APP_TELKOM_API_KEY || '',
     isActive: true,
-    supportedServices: ['airtime', 'data', 'p2p']
+    supportedServices: ['airtime', 'data', 'p2p'] as ('airtime' | 'data' | 'p2p' | 'bill_payment')[]
   }
-];
+].filter(provider => provider.apiUrl && provider.apiKey);
 
 class MobileMoneyAPIService {
   private providers: MobileMoneyProvider[] = MOBILE_MONEY_PROVIDERS;

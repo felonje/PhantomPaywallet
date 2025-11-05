@@ -9,14 +9,13 @@ import {
   where, 
   orderBy, 
   onSnapshot, 
-  increment,
-  serverTimestamp,
-  Timestamp,
-  limit,
-  getDocs
+  serverTimestamp, 
+  Timestamp, 
+  increment
 } from 'firebase/firestore';
 import { db } from '../config/firebase';
 import { User, Transaction, SavingsAccount, Loan, Referral } from '../types';
+import { generateVirtualAccountNumber, generatePhantomID } from './virtualAccount';
 
 // Helper function to convert Firestore timestamps to Date objects
 export const convertTimestamps = (data: any): any => {
@@ -50,9 +49,17 @@ export const getUserDocument = async (uid: string): Promise<User | null> => {
 
 export const createUserDocument = async (uid: string, userData: Partial<User>): Promise<void> => {
   try {
+    // Generate VAN and PID if not provided
+    const accountType = userData.accountType || 'personal';
+    const virtualAccountNumber = userData.virtualAccountNumber || generateVirtualAccountNumber(uid, accountType);
+    const phantomId = userData.phantomId || generatePhantomID(uid);
+    
     const userDocData = {
       ...userData,
       uid,
+      accountType,
+      virtualAccountNumber,
+      phantomId,
       createdAt: serverTimestamp(),
       walletBalance: userData.walletBalance || 0,
       savingsBalance: userData.savingsBalance || 0,
@@ -64,6 +71,8 @@ export const createUserDocument = async (uid: string, userData: Partial<User>): 
       referralEarnings: userData.referralEarnings || 0,
       kycVerified: userData.kycVerified || false
     };
+    
+    console.log(`✅ Creating user with VAN: ${virtualAccountNumber}, PID: ${phantomId}`);
     
     await setDoc(doc(db, 'users', uid), userDocData);
   } catch (error) {

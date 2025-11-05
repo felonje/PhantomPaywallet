@@ -6,7 +6,7 @@ interface AuthContextType {
   currentUser: User | null;
   session: Session | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, fullName?: string) => Promise<void>;
+  register: (email: string, password: string, fullName?: string, accountType?: 'personal' | 'business') => Promise<void>;
   loginWithMagicLink: (email: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
@@ -71,7 +71,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => subscription.unsubscribe();
   }, []);
 
-  const register = async (email: string, password: string, fullName?: string) => {
+  const register = async (email: string, password: string, fullName?: string, accountType: 'personal' | 'business' = 'personal') => {
     try {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -79,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         options: {
           data: {
             full_name: fullName || '',
+            account_type: accountType,
           },
           emailRedirectTo: `${window.location.origin}/auth/verify`,
         },

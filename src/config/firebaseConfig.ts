@@ -1,10 +1,11 @@
 // Firebase configuration
 export const firebaseConfig = {
-  apiKey: "AIzaSyAfKPSRvM3Avp0SK7V-uY18rWiUPFxgKEE",
-  authDomain: "phantompay-9d30e.firebaseapp.com",
-  projectId: "phantompay-9d30e",
-  storageBucket: "phantompay-9d30e.firebasestorage.app",
-  messagingSenderId: "1090504229256",
-  appId: "1:1090504229256:web:222d0cc0a188a5ebad3a3d",
-  measurementId: "G-ZSRVYSE4G8"
+  apiKey: "AIzaSyDkn2JpgO-0guZ3iovOXIOLGkmjCmqUUGQ",
+  authDomain: "phantompay-wallet-e3b73.firebaseapp.com",
+  databaseURL: "https://phantompay-wallet-e3b73-default-rtdb.firebaseio.com",
+  projectId: "phantompay-wallet-e3b73",
+  storageBucket: "phantompay-wallet-e3b73.firebasestorage.app",
+  messagingSenderId: "61549345000",
+  appId: "1:61549345000:web:3bc8bbefc61029c04f715d",
+  measurementId: "G-44TSJTJDX3"
 };
