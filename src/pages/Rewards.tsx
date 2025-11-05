@@ -4,7 +4,7 @@ import { useWallet } from '../contexts/WalletContext';
 import toast from 'react-hot-toast';
 
 const Rewards: React.FC = () => {
-  const { rewardPoints, balance, addRewardPoints, transactions } = useWallet();
+  const { rewardPoints, addRewardPoints, transactions } = useWallet();
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-KE', {
@@ -112,7 +112,12 @@ const Rewards: React.FC = () => {
     
     const monthlyTransactions = transactions.filter((transaction: any) => {
       if (transaction.type !== 'reward') return false;
-      const transactionDate = new Date(transaction.timestamp);
+      const ts = (transaction as any).timestamp;
+      const transactionDate = ts instanceof Date
+        ? ts
+        : ts?.seconds
+          ? new Date(ts.seconds * 1000)
+          : new Date(ts);
       return transactionDate.getMonth() === currentMonth && 
              transactionDate.getFullYear() === currentYear;
     });

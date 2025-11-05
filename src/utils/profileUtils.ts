@@ -1,4 +1,8 @@
 // Profile Management Utilities for Dynamic User Settings
+import { db, storage } from '../config/firebase';
+import { doc, updateDoc, getDoc } from 'firebase/firestore';
+import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
+import toast from 'react-hot-toast';
 
 export interface UserProfile {
   uid: string;
@@ -143,71 +147,207 @@ export const validateWithdrawalMethod = (method: Omit<WithdrawalMethod, 'id' | '
 
 // Profile update functions
 export const updateUserProfile = async (uid: string, updates: Partial<UserProfile>): Promise<void> => {
-  // This would integrate with Firestore to update user profile
-  console.log('Updating user profile:', { uid, updates });
-  // Implementation would go here
+  try {
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, updates);
+    toast.success('Profile updated successfully');
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    toast.error('Failed to update profile');
+    throw error;
+  }
 };
 
 export const addWithdrawalMethod = async (uid: string, method: Omit<WithdrawalMethod, 'id' | 'createdAt' | 'lastUsed'>): Promise<string> => {
-  const methodId = `method_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  const newMethod: WithdrawalMethod = {
-    ...method,
-    id: methodId,
-    createdAt: new Date(),
-  };
+  try {
+    const methodId = `method_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const newMethod: WithdrawalMethod = {
+      ...method,
+      id: methodId,
+      createdAt: new Date(),
+    };
 
-  // This would integrate with Firestore to add withdrawal method
-  console.log('Adding withdrawal method:', { uid, newMethod });
-  return methodId;
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    const userData = userDoc.data();
+    const withdrawalMethods = userData?.withdrawalMethods || [];
+    
+    await updateDoc(userRef, {
+      withdrawalMethods: [...withdrawalMethods, newMethod]
+    });
+    
+    toast.success('Withdrawal method added successfully');
+    return methodId;
+  } catch (error) {
+    console.error('Error adding withdrawal method:', error);
+    toast.error('Failed to add withdrawal method');
+    throw error;
+  }
 };
 
 export const removeWithdrawalMethod = async (uid: string, methodId: string): Promise<void> => {
-  // This would integrate with Firestore to remove withdrawal method
-  console.log('Removing withdrawal method:', { uid, methodId });
+  try {
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    const userData = userDoc.data();
+    const withdrawalMethods = userData?.withdrawalMethods || [];
+    
+    const filteredMethods = withdrawalMethods.filter((m: WithdrawalMethod) => m.id !== methodId);
+    
+    await updateDoc(userRef, {
+      withdrawalMethods: filteredMethods
+    });
+    
+    toast.success('Withdrawal method removed');
+  } catch (error) {
+    console.error('Error removing withdrawal method:', error);
+    toast.error('Failed to remove withdrawal method');
+    throw error;
+  }
 };
 
 export const setDefaultWithdrawalMethod = async (uid: string, methodId: string): Promise<void> => {
-  // This would integrate with Firestore to set default withdrawal method
-  console.log('Setting default withdrawal method:', { uid, methodId });
+  try {
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    const userData = userDoc.data();
+    const withdrawalMethods = userData?.withdrawalMethods || [];
+    
+    const updatedMethods = withdrawalMethods.map((m: WithdrawalMethod) => ({
+      ...m,
+      isDefault: m.id === methodId
+    }));
+    
+    await updateDoc(userRef, {
+      withdrawalMethods: updatedMethods
+    });
+    
+    toast.success('Default withdrawal method updated');
+  } catch (error) {
+    console.error('Error setting default withdrawal method:', error);
+    toast.error('Failed to set default method');
+    throw error;
+  }
 };
 
 // KYC management functions
 export const submitKYCDocument = async (uid: string, documentType: keyof KYCStatus['documents'], file: File): Promise<void> => {
-  // This would handle file upload and KYC submission
-  console.log('Submitting KYC document:', { uid, documentType, fileName: file.name });
+  try {
+    // Upload file to Firebase Storage
+    const storageRef = ref(storage, `kyc_documents/${uid}/${documentType}_${Date.now()}`);
+    await uploadBytes(storageRef, file);
+    const downloadURL = await getDownloadURL(storageRef);
+    
+    // Update user's KYC status in Firestore
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    const userData = userDoc.data();
+    const kycStatus = userData?.kycStatus || { status: 'pending', documents: {} };
+    
+    kycStatus.documents[documentType] = downloadURL;
+    kycStatus.status = 'pending';
+    kycStatus.submittedAt = new Date();
+    
+    await updateDoc(userRef, { kycStatus });
+    
+    toast.success('KYC document submitted successfully');
+  } catch (error) {
+    console.error('Error submitting KYC document:', error);
+    toast.error('Failed to submit KYC document');
+    throw error;
+  }
 };
 
-export const getKYCStatus = async (): Promise<KYCStatus> => {
-  // This would fetch KYC status from Firestore
-  return {
-    status: 'not_submitted',
-    documents: {}
-  };
+export const getKYCStatus = async (uid: string): Promise<KYCStatus> => {
+  try {
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    const userData = userDoc.data();
+    
+    return userData?.kycStatus || {
+      status: 'not_submitted',
+      documents: {}
+    };
+  } catch (error) {
+    console.error('Error fetching KYC status:', error);
+    return {
+      status: 'not_submitted',
+      documents: {}
+    };
+  }
 };
 
 // Notification preferences management
 export const updateNotificationPreferences = async (uid: string, preferences: Partial<NotificationPreferences>): Promise<void> => {
-  // This would update notification preferences in Firestore
-  console.log('Updating notification preferences:', { uid, preferences });
+  try {
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      'preferences.notifications': preferences
+    });
+    toast.success('Notification preferences updated');
+  } catch (error) {
+    console.error('Error updating notification preferences:', error);
+    toast.error('Failed to update preferences');
+    throw error;
+  }
 };
 
 // Security settings management
 export const updateSecuritySettings = async (uid: string, security: Partial<UserProfile['security']>): Promise<void> => {
-  // This would update security settings in Firestore
-  console.log('Updating security settings:', { uid, security });
+  try {
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, { security });
+    toast.success('Security settings updated');
+  } catch (error) {
+    console.error('Error updating security settings:', error);
+    toast.error('Failed to update security settings');
+    throw error;
+  }
 };
 
 // Profile picture management
 export const uploadProfilePicture = async (uid: string, file: File): Promise<string> => {
-  // This would handle profile picture upload to Firebase Storage
-  const imageUrl = `https://example.com/profile-pictures/${uid}_${Date.now()}.jpg`;
-  console.log('Uploading profile picture:', { uid, fileName: file.name, imageUrl });
-  return imageUrl;
+  try {
+    // Upload to Firebase Storage
+    const storageRef = ref(storage, `profile_pictures/${uid}_${Date.now()}`);
+    await uploadBytes(storageRef, file);
+    const imageUrl = await getDownloadURL(storageRef);
+    
+    // Update user profile with new image URL
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      'personalInfo.profilePicture': imageUrl
+    });
+    
+    toast.success('Profile picture uploaded successfully');
+    return imageUrl;
+  } catch (error) {
+    console.error('Error uploading profile picture:', error);
+    toast.error('Failed to upload profile picture');
+    throw error;
+  }
 };
 
 export const deleteProfilePicture = async (uid: string, imageUrl: string): Promise<void> => {
-  // This would delete profile picture from Firebase Storage
-  console.log('Deleting profile picture:', { uid, imageUrl });
+  try {
+    // Delete from Firebase Storage
+    if (imageUrl) {
+      const storageRef = ref(storage, imageUrl);
+      await deleteObject(storageRef);
+    }
+    
+    // Remove from user profile
+    const userRef = doc(db, 'users', uid);
+    await updateDoc(userRef, {
+      'personalInfo.profilePicture': null
+    });
+    
+    toast.success('Profile picture deleted');
+  } catch (error) {
+    console.error('Error deleting profile picture:', error);
+    toast.error('Failed to delete profile picture');
+    throw error;
+  }
 };
 
 // Export default profile template

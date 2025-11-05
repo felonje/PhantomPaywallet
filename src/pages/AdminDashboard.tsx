@@ -35,6 +35,8 @@ import { useAdmin } from '../contexts/AdminContext';
 import { getPlatformStatsConfig, getRevenueTypesConfig, getExpenseTypesConfig } from '../config/adminConfig';
 import { format, subDays, startOfMonth, endOfMonth } from 'date-fns';
 import toast from 'react-hot-toast';
+import { db } from '../config/firebase';
+import { collection, getDocs } from 'firebase/firestore';
 
 const AdminDashboard: React.FC = () => {
   const { adminWallet, revenueRecords, platformStats, refreshAdminData, withdrawFromAdminWallet, transferFromAdminWallet, loading } = useAdmin();
@@ -147,6 +149,48 @@ const AdminDashboard: React.FC = () => {
   const platformConfig = getPlatformStatsConfig();
   const revenueTypesConfig = getRevenueTypesConfig();
   const expenseTypesConfig = getExpenseTypesConfig();
+
+  // Calculate real withdrawal destinations from Firebase
+  const [withdrawalStats, setWithdrawalStats] = React.useState({
+    mobileMoneyAccounts: 0,
+    bankAccounts: 0,
+    cardAccounts: 0,
+    pendingVerifications: 0
+  });
+  
+  React.useEffect(() => {
+    const calculateWithdrawalStats = async () => {
+      try {
+        // Get all users and count their withdrawal methods
+        const usersSnapshot = await getDocs(collection(db, 'users'));
+        let mobile = 0, bank = 0, card = 0, pending = 0;
+        
+        usersSnapshot.forEach((doc) => {
+          const userData = doc.data();
+          const methods = userData.withdrawalMethods || [];
+          
+          methods.forEach((method: any) => {
+            if (method.type === 'mobile') mobile++;
+            else if (method.type === 'bank') bank++;
+            else if (method.type === 'card') card++;
+            
+            if (!method.verified) pending++;
+          });
+        });
+        
+        setWithdrawalStats({
+          mobileMoneyAccounts: mobile,
+          bankAccounts: bank,
+          cardAccounts: card,
+          pendingVerifications: pending
+        });
+      } catch (error) {
+        console.error('Error calculating withdrawal stats:', error);
+      }
+    };
+    
+    calculateWithdrawalStats();
+  }, []);
 
   // Icon mapping for dynamic configuration
   const iconMap: Record<string, any> = {
@@ -507,21 +551,21 @@ const AdminDashboard: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="text-center p-4 bg-green-50 rounded-lg border border-green-200">
             <Smartphone className="h-12 w-12 text-green-600 mx-auto mb-2" />
-            <p className="text-2xl font-bold text-green-900">{platformConfig.withdrawalDestinations.mobileMoneyAccounts.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-green-900">{withdrawalStats.mobileMoneyAccounts.toLocaleString()}</p>
             <p className="text-sm text-green-700">Mobile Money Accounts</p>
             <p className="text-xs text-green-600 mt-1">M-Pesa, Airtel, MTN</p>
           </div>
 
           <div className="text-center p-4 bg-blue-50 rounded-lg border border-blue-200">
             <Building className="h-12 w-12 text-blue-600 mx-auto mb-2" />
-            <p className="text-2xl font-bold text-blue-900">{platformConfig.withdrawalDestinations.bankAccounts.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-blue-900">{withdrawalStats.bankAccounts.toLocaleString()}</p>
             <p className="text-sm text-blue-700">Bank Accounts</p>
             <p className="text-xs text-blue-600 mt-1">All major banks</p>
           </div>
 
           <div className="text-center p-4 bg-purple-50 rounded-lg border border-purple-200">
             <CreditCard className="h-12 w-12 text-purple-600 mx-auto mb-2" />
-            <p className="text-2xl font-bold text-purple-900">{platformConfig.withdrawalDestinations.cardAccounts.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-purple-900">{withdrawalStats.cardAccounts.toLocaleString()}</p>
             <p className="text-sm text-purple-700">Card Accounts</p>
             <p className="text-xs text-purple-600 mt-1">Visa, Mastercard</p>
           </div>
@@ -532,7 +576,7 @@ const AdminDashboard: React.FC = () => {
             <AlertTriangle className="h-5 w-5 text-amber-600 mr-2" />
             <div>
               <p className="font-medium text-amber-900">Pending Verifications</p>
-              <p className="text-sm text-amber-700">{platformConfig.withdrawalDestinations.pendingVerifications} withdrawal methods awaiting admin verification</p>
+              <p className="text-sm text-amber-700">{withdrawalStats.pendingVerifications} withdrawal methods awaiting admin verification</p>
             </div>
           </div>
         </div>

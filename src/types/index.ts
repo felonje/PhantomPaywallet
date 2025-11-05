@@ -1,10 +1,15 @@
 export interface User {
   uid: string;
   email: string;
+  accountType: 'personal' | 'business'; // Account type selector
   displayName?: string;
   phoneNumber?: string;
   walletBalance: number;
   savingsBalance: number;
+    savings?: {
+      totalAmount: number;
+      lastUpdate: Date;
+    };
   rewardPoints?: number;
   totalEarnedInterest: number;
   premiumStatus: boolean;
@@ -20,6 +25,13 @@ export interface User {
   profile?: UserProfile;
   withdrawalMethods?: WithdrawalMethod[];
   defaultWithdrawal?: string;
+  // Identity fields
+  virtualAccountNumber?: string; // Virtual Account Number for deposits (PP12345678)
+  phantomId?: string; // Phantom ID for user identification (PID-XXXXX)
+  // Business-specific fields
+  businessProfile?: import('./business').BusinessProfile;
+  businessTier?: 'basic' | 'plus' | 'vip';
+  businessId?: string; // Unique Business ID for payments
 }
 
 export interface UserProfile {
@@ -179,3 +191,6 @@ export interface Achievement {
   completed: boolean;
   completedAt?: Date;
 }
+
+// Re-export business types
+export * from './business';

@@ -13,10 +13,9 @@ import {
   getUserSavingsAccounts,
   migrateUserDataFromLocalStorage
 } from '../utils/firestoreHelpers';
-import { calculateFee, getFeeBreakdown } from '../utils/feeCalculator';
+import { getFeeBreakdown } from '../utils/feeCalculator';
 import { calculateCurrentSavingsValue, calculateEarlyWithdrawalPenalty } from '../utils/savingsCalculator';
 import { autoCollectTransactionFee, collectPremiumSubscription, deductFromAdminWallet } from '../utils/revenueCollector';
-import toast from 'react-hot-toast';
 
 interface WalletContextType {
   user: User | null;
@@ -30,7 +29,7 @@ interface WalletContextType {
   withdrawMoney: (amount: number, method: string) => Promise<void>;
   buyAirtime: (amount: number, phoneNumber: string) => Promise<void>;
   buyData: (amount: number, phoneNumber: string, bundle: string) => Promise<void>;
-  addRewardPoints: (points: number) => Promise<void>;
+  addRewardPoints: (points: number, activity?: string) => Promise<void>;
   createSavingsAccount: (amount: number, lockPeriod: number, interestRate: number) => Promise<void>;
   withdrawFromSavings: (savingsId: string, isEarly: boolean) => Promise<void>;
   updateUserBalance: (newBalance: number) => Promise<void>;
@@ -39,7 +38,7 @@ interface WalletContextType {
   loading: boolean;
 }
 
-const WalletContext = createContext<WalletContextType | undefined>(undefined);
+export const WalletContext = createContext<WalletContextType | undefined>(undefined);
 
 export const useWallet = () => {
   const context = useContext(WalletContext);
@@ -51,7 +50,7 @@ export const useWallet = () => {
 
 export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser } = useAuth();
-  const { collectRevenue } = useAdmin();
+  const { } = useAdmin();
   const [user, setUser] = useState<User | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [savingsAccounts, setSavingsAccounts] = useState<SavingsAccount[]>([]);
@@ -78,6 +77,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const defaultUser: User = {
           uid: currentUser.uid,
           email: currentUser.email || '',
+          accountType: 'personal',
           displayName: currentUser.displayName || '',
           walletBalance: 0,
           savingsBalance: 0,
@@ -197,6 +197,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           const fallbackUser: User = {
             uid: currentUser.uid,
             email: currentUser.email || '',
+            accountType: 'personal',
             displayName: currentUser.displayName || '',
             walletBalance: 0,
             savingsBalance: 0,
@@ -262,12 +263,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       // Collect fee revenue
       if (feeBreakdown.totalFee > 0) {
-        await collectRevenue(
+        await autoCollectTransactionFee(
           feeBreakdown.totalFee,
-          'transaction_fee',
           transactionId,
           currentUser.uid,
-          `P2P transfer fee (${premiumTier} tier)`
+          'p2p',
+          premiumTier
         );
       }
 
@@ -356,12 +357,12 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       // Collect fee revenue
       if (feeBreakdown.totalFee > 0) {
-        await collectRevenue(
+        await autoCollectTransactionFee(
           feeBreakdown.totalFee,
-          'withdrawal_fee',
           transactionId,
           currentUser.uid,
-          `Withdrawal fee (${premiumTier} tier)`
+          'withdrawal',
+          premiumTier
         );
       }
 
@@ -477,146 +478,16 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // If points are being redeemed (negative), handle the cost
       if (points < 0) {
         const pointValue = Math.abs(points) * 0.1; // 10 points = 1 KES
-        await deductFromAdminWallet(
-          pointValue,
-          currentUser.uid,
-          'reward_points',
-          `Reward points redemption: ${Math.abs(points)} points`
-        );
+        await deductFromAdminWallet({
+          amount: pointValue,
+          type: 'reward_points',
+          targetUserId: currentUser.uid,
+          description: `Reward points redemption: ${Math.abs(points)} points`,
+          expenseCategory: 'user_benefits'
+        });
       }
-
     } catch (error) {
       console.error('Error updating reward points:', error);
-    }
-  };
-
-  const createSavingsAccount = async (amount: number, lockPeriod: number, interestRate: number) => {
-    if (!currentUser || !user) throw new Error('User not authenticated');
-    
-    setLoading(true);
-    try {
-      if (amount > user.walletBalance) {
-        throw new Error('Insufficient balance');
-      }
-
-      // Simulate processing delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      const startDate = new Date();
-      const maturityDate = new Date(startDate);
-      maturityDate.setMonth(maturityDate.getMonth() + lockPeriod);
-
-      // Create savings account
-      await addSavingsAccount({
-        uid: currentUser.uid,
-        principal: amount,
-        lockPeriod,
-        annualInterestRate: interestRate,
-        startDate,
-        maturityDate,
-        status: 'active',
-        currentValue: amount,
-        earnedInterest: 0
-      });
-
-      // Create transaction record
-      await addTransaction({
-        uid: currentUser.uid,
-        type: 'savings_deposit',
-        amount,
-        description: `Savings deposit - ${lockPeriod} month(s) at ${interestRate}%`,
-        status: 'completed',
-        direction: '-'
-      });
-
-      // Update user balance
-      const newBalance = user.walletBalance - amount;
-      await updateUserDocument(currentUser.uid, { walletBalance: newBalance });
-
-    } catch (error: any) {
-      console.error('Error creating savings account:', error);
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const withdrawFromSavings = async (savingsId: string, isEarly: boolean) => {
-    if (!currentUser || !user) throw new Error('User not authenticated');
-    
-    setLoading(true);
-    try {
-      const savingsAccount = savingsAccounts.find(s => s.id === savingsId);
-      if (!savingsAccount) {
-        throw new Error('Savings account not found');
-      }
-
-      // Simulate processing delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
-
-      // Calculate current value
-      const currentValue = calculateCurrentSavingsValue(
-        savingsAccount.principal,
-        savingsAccount.startDate,
-        savingsAccount.lockPeriod,
-        savingsAccount.annualInterestRate
-      );
-
-      let withdrawalAmount = currentValue.currentValue;
-      let penalty = 0;
-
-      if (isEarly) {
-        penalty = calculateEarlyWithdrawalPenalty(savingsAccount.principal);
-        withdrawalAmount = savingsAccount.principal - penalty;
-
-        // Collect penalty as revenue
-        if (penalty > 0) {
-          await collectRevenue(
-            penalty,
-            'early_withdrawal_penalty',
-            `savings_${savingsId}`,
-            currentUser.uid,
-            `Early withdrawal penalty from savings account`
-          );
-        }
-      }
-
-      // Update savings account status
-      await updateSavingsAccount(savingsId, {
-        status: 'withdrawn',
-        currentValue: 0,
-        earnedInterest: currentValue.earnedInterest
-      });
-
-      // Create transaction record
-      await addTransaction({
-        uid: currentUser.uid,
-        type: 'savings_withdrawal',
-        amount: withdrawalAmount,
-        description: `Savings withdrawal${isEarly ? ' (early)' : ''} - ${savingsAccount.lockPeriod} month(s)`,
-        status: 'completed',
-        direction: '+'
-      });
-
-      // Update user balance
-      const newBalance = user.walletBalance + withdrawalAmount;
-      await updateUserDocument(currentUser.uid, { walletBalance: newBalance });
-
-      // If not early withdrawal, pay out the interest as an expense
-      if (!isEarly && currentValue.earnedInterest > 0) {
-        await deductFromAdminWallet(
-          currentValue.earnedInterest,
-          currentUser.uid,
-          'savings_interest',
-          `Savings interest payout for ${lockPeriod} month savings`
-        );
-      }
-
-    } catch (error: any) {
-      console.error('Error withdrawing from savings:', error);
-      throw error;
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -640,14 +511,7 @@ export const WalletProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       // If upgrading to premium, collect subscription fee
       if (premiumData.premiumStatus && premiumData.premiumPlan !== 'basic') {
         const subscriptionFee = premiumData.premiumPlan === 'vip' ? 500 : 200;
-        
-        await collectRevenue(
-          subscriptionFee,
-          'premium_subscription',
-          `subscription_${Date.now()}`,
-          currentUser.uid,
-          `${premiumData.premiumPlan.toUpperCase()} premium subscription`
-        );
+        await collectPremiumSubscription(subscriptionFee, currentUser.uid, premiumData.premiumPlan);
       }
 
     } catch (error) {

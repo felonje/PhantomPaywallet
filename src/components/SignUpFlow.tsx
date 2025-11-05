@@ -6,6 +6,7 @@ const SignUpFlow = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [accountType, setAccountType] = useState<'personal' | 'business'>('personal');
   const [verificationSent, setVerificationSent] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -17,7 +18,7 @@ const SignUpFlow = () => {
     try {
       setError('');
       setLoading(true);
-      await register(email, password, fullName);
+      await register(email, password, fullName, accountType);
       setVerificationSent(true);
     } catch (error: any) {
       setError(error.message || 'Failed to create account');
@@ -106,8 +107,46 @@ const SignUpFlow = () => {
               )}
 
               <div>
+                <label className="block text-sm font-medium text-slate-700 mb-3">
+                  Account Type
+                </label>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setAccountType('personal')}
+                    className={`flex flex-col items-center p-4 rounded-lg border-2 transition ${
+                      accountType === 'personal'
+                        ? 'border-blue-500 bg-blue-50'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <svg className="h-8 w-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span className="font-medium text-sm">Personal</span>
+                    <span className="text-xs text-slate-500 mt-1">For individuals</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAccountType('business')}
+                    className={`flex flex-col items-center p-4 rounded-lg border-2 transition ${
+                      accountType === 'business'
+                        ? 'border-blue-500 bg-blue-50'
+                        : 'border-slate-200 bg-white hover:border-slate-300'
+                    }`}
+                  >
+                    <svg className="h-8 w-8 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                    </svg>
+                    <span className="font-medium text-sm">Business</span>
+                    <span className="text-xs text-slate-500 mt-1">For companies</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
                 <label htmlFor="fullName" className="block text-sm font-medium text-slate-700">
-                  Full Name
+                  {accountType === 'business' ? 'Business Name' : 'Full Name'}
                 </label>
                 <div className="mt-1">
                   <input
@@ -115,9 +154,11 @@ const SignUpFlow = () => {
                     name="fullName"
                     type="text"
                     autoComplete="name"
+                    required
                     className="appearance-none block w-full px-4 py-3 border border-slate-300 rounded-lg shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent sm:text-sm transition"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    placeholder={accountType === 'business' ? 'Enter business name' : 'Enter your full name'}
                   />
                 </div>
               </div>

@@ -43,8 +43,11 @@ import {
   enableNetwork,
   disableNetwork,
   Timestamp,
-  serverTimestamp
+  serverTimestamp,
+  enableIndexedDbPersistence
 } from "firebase/firestore";
+import { getStorage } from "firebase/storage";
+import { getFunctions } from "firebase/functions";
 
 // Import Firebase configuration
 import { firebaseConfig } from './firebaseConfig';
@@ -63,7 +66,21 @@ export { analytics };
 
 export const auth = getAuth(app);
 auth.useDeviceLanguage();
+
+// Initialize Firestore with offline persistence
 export const db = getFirestore(app);
+
+// Enable offline persistence (automatic local caching)
+enableIndexedDbPersistence(db).catch((err) => {
+  if (err.code === 'failed-precondition') {
+    console.warn('⚠️ Multiple tabs open, persistence enabled in first tab only');
+  } else if (err.code === 'unimplemented') {
+    console.warn('⚠️ Browser does not support offline persistence');
+  }
+});
+
+export const storage = getStorage(app);
+export const functions = getFunctions(app);
 
 // Initialize Google Auth Provider with custom parameters
 export const googleProvider = new GoogleAuthProvider();

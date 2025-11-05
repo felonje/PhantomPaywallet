@@ -1,0 +1,228 @@
+/**
+ * Invoice PDF Generation Service
+ * Handles generating and downloading PDF invoices
+ */
+
+import { BusinessInvoice } from '../types/business';
+import { formatBusinessCurrency } from '../utils/businessUtils';
+
+interface GeneratePDFParams {
+  invoice: BusinessInvoice;
+  businessName: string;
+  businessEmail: string;
+  businessPhone: string;
+  businessAddress?: string;
+  logoUrl?: string;
+}
+
+/**
+ * Generate HTML content for PDF
+ */
+const generateInvoiceHTML = (params: GeneratePDFParams): string => {
+  const { invoice, businessName, businessEmail, businessPhone, businessAddress } = params;
+  
+  const lineItemsHTML = invoice.items.map(item => `
+    <tr>
+      <td style="padding: 10px; border-bottom: 1px solid #e5e7eb;">${item.description}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: center;">${item.quantity}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: right;">${formatBusinessCurrency(item.unitPrice)}</td>
+      <td style="padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: right;">${formatBusinessCurrency(item.total)}</td>
+    </tr>
+  `).join('');
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Invoice ${invoice.invoiceNumber}</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      line-height: 1.6;
+      color: #333;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #3b82f6;
+      padding-bottom: 20px;
+    }
+    .invoice-title {
+      font-size: 32px;
+      font-weight: bold;
+      color: #3b82f6;
+    }
+    .info-section {
+      margin-bottom: 30px;
+    }
+    .info-label {
+      font-weight: bold;
+      color: #666;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+    }
+    th {
+      background-color: #f3f4f6;
+      padding: 12px;
+      text-align: left;
+      font-weight: bold;
+      border-bottom: 2px solid #e5e7eb;
+    }
+    .totals {
+      margin-top: 20px;
+      text-align: right;
+    }
+    .totals-row {
+      padding: 8px 0;
+      display: flex;
+      justify-content: flex-end;
+      gap: 100px;
+    }
+    .total-amount {
+      font-size: 20px;
+      font-weight: bold;
+      color: #3b82f6;
+    }
+    .footer {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #e5e7eb;
+      color: #666;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="invoice-title">INVOICE</div>
+      <div style="font-size: 18px; color: #666;">${invoice.invoiceNumber}</div>
+    </div>
+    <div style="text-align: right;">
+      <div style="font-weight: bold; font-size: 18px;">${businessName}</div>
+      <div>${businessEmail}</div>
+      <div>${businessPhone}</div>
+      ${businessAddress ? `<div>${businessAddress}</div>` : ''}
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; margin-bottom: 30px;">
+    <div class="info-section">
+      <div class="info-label">Bill To:</div>
+      <div style="font-weight: bold;">${invoice.customer.name}</div>
+      <div>${invoice.customer.email}</div>
+      ${invoice.customer.phone ? `<div>${invoice.customer.phone}</div>` : ''}
+      ${invoice.customer.address ? `<div>${invoice.customer.address}</div>` : ''}
+    </div>
+    <div class="info-section" style="text-align: right;">
+      <div><span class="info-label">Issue Date:</span> ${new Date(invoice.createdAt).toLocaleDateString()}</div>
+      <div><span class="info-label">Due Date:</span> ${new Date(invoice.dueDate).toLocaleDateString()}</div>
+      <div><span class="info-label">Payment Terms:</span> ${invoice.paymentTerms}</div>
+      <div><span class="info-label">Status:</span> <strong>${invoice.status.toUpperCase()}</strong></div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Description</th>
+        <th style="text-align: center;">Quantity</th>
+        <th style="text-align: right;">Unit Price</th>
+        <th style="text-align: right;">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${lineItemsHTML}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div class="totals-row">
+      <div>Subtotal:</div>
+      <div>${formatBusinessCurrency(invoice.subtotal)}</div>
+    </div>
+    <div class="totals-row">
+      <div>Tax (${invoice.taxRate}%):</div>
+      <div>${formatBusinessCurrency(invoice.taxAmount)}</div>
+    </div>
+    <div class="totals-row total-amount">
+      <div>Total:</div>
+      <div>${formatBusinessCurrency(invoice.total)}</div>
+    </div>
+  </div>
+
+  ${invoice.notes ? `
+    <div style="margin-top: 30px; padding: 15px; background-color: #f9fafb; border-left: 4px solid #3b82f6;">
+      <div class="info-label">Notes:</div>
+      <div>${invoice.notes}</div>
+    </div>
+  ` : ''}
+
+  <div class="footer">
+    <p>Thank you for your business!</p>
+    <p>This invoice was generated by ${businessName}</p>
+  </div>
+</body>
+</html>
+  `;
+};
+
+/**
+ * Download invoice as HTML (can be printed to PDF by browser)
+ */
+export const downloadInvoiceHTML = (params: GeneratePDFParams): void => {
+  const html = generateInvoiceHTML(params);
+  const blob = new Blob([html], { type: 'text/html' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `invoice-${params.invoice.invoiceNumber}.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+/**
+ * Print invoice (opens print dialog)
+ */
+export const printInvoice = (params: GeneratePDFParams): void => {
+  const html = generateInvoiceHTML(params);
+  const printWindow = window.open('', '_blank');
+  
+  if (printWindow) {
+    printWindow.document.write(html);
+    printWindow.document.close();
+    
+    // Wait for content to load then print
+    printWindow.onload = () => {
+      printWindow.print();
+    };
+  }
+};
+
+/**
+ * Generate PDF using a third-party library (requires jsPDF)
+ * Note: This is a placeholder. Install jsPDF: npm install jspdf
+ */
+export const generatePDFWithLibrary = async (params: GeneratePDFParams): Promise<void> => {
+  // This would use jsPDF or similar library
+  console.log('PDF generation with library not implemented yet. Use downloadInvoiceHTML or printInvoice instead.');
+  
+  // For now, use the HTML download method
+  downloadInvoiceHTML(params);
+};
+
+export default {
+  downloadInvoiceHTML,
+  printInvoice,
+  generatePDFWithLibrary,
+};
